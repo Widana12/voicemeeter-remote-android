@@ -14,12 +14,7 @@ import java.util.concurrent.TimeUnit
 class VmApiException(message: String) : Exception(message)
 
 class VmApi(private val baseUrl: String, private val token: String) {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(35, TimeUnit.SECONDS)
-        .build()
+    private val client = sharedClient
 
     private fun request(method: String, path: String, body: JSONObject? = null): JSONObject {
         val builder = Request.Builder()
@@ -157,6 +152,15 @@ class VmApi(private val baseUrl: String, private val token: String) {
 
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        // One shared client so every call reuses keep-alive connections and threads;
+        // creating a client per request leaked threads/sockets while dragging faders.
+        private val sharedClient: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(35, TimeUnit.SECONDS)
+            .build()
     }
 }
 

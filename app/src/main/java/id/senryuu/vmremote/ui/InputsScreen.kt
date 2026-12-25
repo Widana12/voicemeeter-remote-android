@@ -102,6 +102,7 @@ private fun StripCard(state: VmState, strip: StripState, routes: List<String>, p
             value = strip.gain,
             range = -60f..12f,
             state = state,
+            showResetButton = true,
             accent = Amber,
         )
         Spacer(Modifier.height(4.dp))

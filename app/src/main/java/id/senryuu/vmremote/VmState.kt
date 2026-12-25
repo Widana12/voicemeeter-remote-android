@@ -18,6 +18,7 @@ import id.senryuu.vmremote.data.VmApiException
 import id.senryuu.vmremote.data.VmPrefs
 import id.senryuu.vmremote.data.VmStateModel
 import id.senryuu.vmremote.data.isTransportError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -138,6 +139,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                 try {
                     VmApi("http://$cleanHost:$cleanPort", cleanToken).status()
                     null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     friendly(e, cleanHost, cleanPort)
                 }
@@ -201,6 +204,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                 status = result
                 online = true
                 lastError = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 online = false
                 lastError = friendly(e)
@@ -224,6 +229,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                     online = true
                     lastError = null
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 vmError = friendly(e)
                 if (isTransportError(e)) online = false
@@ -247,18 +254,28 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
 
     fun setFloat(param: String, value: Float, immediate: Boolean = false) {
         if (!configured) return
-        val rounded = (value * 10f).roundToInt() / 10f
-        pendingValues[param] = rounded
-        sendJobs.remove(param)?.cancel()
+        pendingValues[param] = (value * 10f).roundToInt() / 10f
+        // One sender per parameter: the in-flight request finishes on its own and then
+        // picks up the latest queued value. Cancelling the send mid-drag used to surface
+        // CancellationException as a bogus "Can't reach the PC agent" snackbar.
+        if (sendJobs[param]?.isActive == true) return
         val job = scope.launch {
-            if (!immediate) delay(120)
-            val latest = pendingValues.remove(param) ?: return@launch
             try {
-                withContext(Dispatchers.IO) { api().set(param, latest) }
-                scheduleStateRefresh()
+                if (!immediate) delay(120)
+                while (true) {
+                    val latest = pendingValues.remove(param) ?: break
+                    withContext(Dispatchers.IO) { api().set(param, latest) }
+                    scheduleStateRefresh()
+                }
+            } catch (e: CancellationException) {
+                pendingValues.remove(param)
+                throw e
             } catch (e: Exception) {
+                pendingValues.remove(param)
                 if (isTransportError(e)) online = false
                 message = friendly(e)
+            } finally {
+                if (sendJobs[param] === coroutineContext[Job]) sendJobs.remove(param)
             }
         }
         sendJobs[param] = job
@@ -276,6 +293,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                 withContext(Dispatchers.IO) { api().setText(param, value) }
                 if (success.isNotEmpty()) message = success
                 refreshState()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 message = friendly(e)
             } finally {
@@ -292,6 +311,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                 // Only the target flag may be written: sending mode.normal=0 resets Voicemeeter to Normal.
                 withContext(Dispatchers.IO) { api().set("Bus[$busIndex].mode.$mode", 1f) }
                 refreshState()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 message = friendly(e)
             } finally {
@@ -307,6 +328,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
             try {
                 withContext(Dispatchers.IO) { api().fx(target, on, ab) }
                 refreshState()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 message = friendly(e)
             } finally {
@@ -325,6 +348,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                 val result = withContext(Dispatchers.IO) { api().devices() }
                 devices = result
                 devicesLoaded = true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 devicesError = friendly(e)
             } finally {
@@ -341,6 +366,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                 withContext(Dispatchers.IO) { api().setDevice(kind, index, driver, name) }
                 message = "$label device changed"
                 refreshState()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 message = friendly(e)
             } finally {
@@ -371,6 +398,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                         else -> "You're on the latest version"
                     }
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 updateError = friendly(error)
                 if (manual) message = updateError
@@ -406,6 +435,8 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
                 updateReadyFile = dest
                 updateProgress = 100
                 installAppUpdate()
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 updateError = friendly(error)
                 updateProgress = -1

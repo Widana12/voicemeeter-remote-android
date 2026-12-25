@@ -138,6 +138,7 @@ private fun BusCard(state: VmState, vmType: Int, bus: BusState) {
             value = bus.gain,
             range = -60f..12f,
             state = state,
+            showResetButton = true,
             accent = Amber,
         )
         ParamSlider(

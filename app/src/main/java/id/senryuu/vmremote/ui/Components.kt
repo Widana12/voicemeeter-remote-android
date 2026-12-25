@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -305,12 +308,22 @@ fun ParamSlider(
     modifier: Modifier = Modifier,
     decimals: Int = 1,
     resetValue: Float = 0f,
+    showResetButton: Boolean = false,
     accent: Color = Blue,
 ) {
     var local by remember { mutableFloatStateOf(value) }
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(value) {
         if (!dragging) local = value
+    }
+    val canReset = resetValue in range
+    val resetText = if (decimals == 0) resetValue.roundToInt().toString() else String.format(Locale.US, "%.${decimals}f", resetValue)
+    val reset = {
+        if (canReset) {
+            dragging = false
+            local = resetValue
+            state.setFloat(param, resetValue, immediate = true)
+        }
     }
     Row(
         modifier = modifier
@@ -356,13 +369,26 @@ fun ParamSlider(
             modifier = Modifier
                 .width(54.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .clickable {
-                    dragging = false
-                    local = resetValue
-                    state.setFloat(param, resetValue, immediate = true)
-                }
+                .then(if (canReset) Modifier.clickable { reset() } else Modifier)
                 .padding(vertical = 6.dp, horizontal = 4.dp),
         )
+        if (showResetButton && canReset) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 2.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable { reset() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = "Reset $label to $resetText",
+                    tint = if (local != resetValue) accent else TextMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }
 

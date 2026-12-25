@@ -8,18 +8,18 @@ Remote control for **Voicemeeter** (Standard, Banana and Potato) on a Windows PC
 | **VM Remote Desktop** | [vm-remote-desktop](https://github.com/Widana12/vm-remote-desktop) | Windows tray app on the PC: runs the agent, shows the pairing code, answers auto search — recommended |
 | **VM Agent** | [vm-agent](https://github.com/Widana12/vm-agent) | the Node HTTP agent that runs on the PC (bundled inside the desktop app) |
 
-Package `id.senryuu.vmremote`, version 1.0.0 (versionCode 1), minSdk 26 (Android 8.0+), target/compile SDK 35.
+Package `id.senryuu.vmremote`, version 1.0.1 (versionCode 2), minSdk 26 (Android 8.0+), target/compile SDK 35.
 
 ## Features
 
 - **Auto search** — finds the PC on the same Wi-Fi without typing an address. Broadcasts a UDP discovery probe on port `8797` (answered by vm-agent), with a parallel `/24` `GET /ping` sweep on port `8789` as fallback. Fills in the address and port automatically.
 - **Connect** — the pairing code shown on the PC (plus address/port when entered manually). Verified with `GET /api/status` before saving.
 - **Inputs** — every input strip (hardware and virtual), mirroring the PC every 2 seconds:
-  - Gain fader (−60…+12 dB; tap the value to reset to 0 dB), Mute, Solo, Mono, M.C
+  - Gain fader (−60…+12 dB) with a ↺ reset button that returns it to 0 dB (the value also resets when tapped), Mute, Solo, Mono, M.C
   - Routing chips A1–A5 and B1–B3 (the set shown adapts to Voicemeeter Standard / Banana / Potato)
   - Expandable **Tone, dynamics & sends** panel: physical strips get Comp / Gate / Denoiser sliders plus their detailed settings (Comp Gain In, Ratio, Threshold, Attack, Release, Knee, Gain Out, Make-up; Gate Threshold, Damping, Sidechain, Attack, Hold, Release; Denoiser Threshold, Bypass, Learn); virtual strips get Bass / Med / Treble (EQGain1–3) and Audibility; all strips get IntelliPan (Pan X/Y), Colour (Color X/Y), FX sends (Reverb, Delay, FX 1, FX 2) and Post flags
   - **Rename** any strip label
-- **Outputs** — every bus (A1–A5, B1–B3 for Potato): Gain, Limit, Mute, Mono (cycles Off → On → Reverse), EQ on, EQ A/B, bus **Mode** menu (Normal, A+B Mix, B Mix, Repeat, Composite, TV Mix, Upmix 2.1/4.1/5.1, Center/LFE/Rear/Left/Right only), plus an expandable **Returns & options** panel with Reverb / Delay / FX 1 / FX 2 returns and Sel / Monitor, and **Rename**.
+- **Outputs** — every bus (A1–A5, B1–B3 for Potato): Gain (with the same ↺ 0 dB reset button), Limit, Mute, Mono (cycles Off → On → Reverse), EQ on, EQ A/B, bus **Mode** menu (Normal, A+B Mix, B Mix, Repeat, Composite, TV Mix, Upmix 2.1/4.1/5.1, Center/LFE/Rear/Left/Right only), plus an expandable **Returns & options** panel with Reverb / Delay / FX 1 / FX 2 returns and Sel / Monitor, and **Rename**.
 - **FX** — internal Reverb and Delay On and A/B switches, plus a Voicemeeter summary (type, version, input/output counts).
 - **Devices** — lists the Voicemeeter input and output devices from the PC; tap a bus or input to pick a new device (MME / WDM / KS, ASIO on A1 only), with a confirmation because changing a device briefly restarts Voicemeeter's audio engine.
 - **Settings** — connection details, **Auto search for PC**, and an in-app updater: **Check automatically** looks for a new build when Settings opens, **Check for updates** asks the agent for `GET /api/app/latest`, downloads the APK from `GET /api/app/download` with progress and opens the system installer.
