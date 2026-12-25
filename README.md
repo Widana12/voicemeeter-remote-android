@@ -5,8 +5,8 @@ Remote control for **Voicemeeter** (Standard, Banana and Potato) on a Windows PC
 | Part | Repository | What it is |
 | --- | --- | --- |
 | **VM Remote** | this repo | Android app |
-| **VM Remote Desktop** | [vm-remote-desktop](https://github.com/Widana12/vm-remote-desktop) | Windows tray app on the PC: runs the agent, shows the pairing code, answers auto search — recommended |
-| **VM Agent** | [vm-agent](https://github.com/Widana12/vm-agent) | the Node HTTP agent that runs on the PC (bundled inside the desktop app) |
+| **VM Remote Desktop** | [voicemeeter-remote-desktop](https://github.com/Widana12/voicemeeter-remote-desktop) | Windows tray app on the PC: runs the agent, shows the pairing code, answers auto search — recommended |
+| **VM Agent** | [voicemeeter-agent](https://github.com/Widana12/voicemeeter-agent) | the Node HTTP agent that runs on the PC (bundled inside the desktop app) |
 
 Package `id.senryuu.vmremote`, version 1.1.0 (versionCode 3), minSdk 26 (Android 8.0+), target/compile SDK 35. The Applications card needs VM Agent / VM Remote Desktop 1.1.0 or newer on the PC (1.1.2 or newer for the smart list that hides silent streams and keeps active apps listed).
 
@@ -30,7 +30,7 @@ The app is LAN-only — it talks directly to the agent's HTTP port on the same W
 
 ## Getting started
 
-1. On the PC, run **VM Remote Desktop** (the exe from `vm-remote-desktop`), or the console agent `vm-agent\start-vm-agent.cmd`. Allow it on Private networks in Windows Firewall (TCP `8789`, UDP `8797`), and make sure Voicemeeter is running.
+1. On the PC, run **VM Remote Desktop** (the exe from the `voicemeeter-remote-desktop` releases), or the console agent `start-vm-agent.cmd` from `voicemeeter-agent`. Allow it on Private networks in Windows Firewall (TCP `8789`, UDP `8797`), and make sure Voicemeeter is running.
 2. Install `VM-Remote-<version>-debug.apk` on the phone.
 3. Open the app. It scans the Wi-Fi automatically; tap **Auto search for PC** if needed.
 4. Enter the pairing code shown on the PC and connect.
