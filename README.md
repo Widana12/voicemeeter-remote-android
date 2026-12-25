@@ -8,13 +8,15 @@ Remote control for **Voicemeeter** (Standard, Banana and Potato) on a Windows PC
 | **VM Remote Desktop** | [vm-remote-desktop](https://github.com/Widana12/vm-remote-desktop) | Windows tray app on the PC: runs the agent, shows the pairing code, answers auto search — recommended |
 | **VM Agent** | [vm-agent](https://github.com/Widana12/vm-agent) | the Node HTTP agent that runs on the PC (bundled inside the desktop app) |
 
-Package `id.senryuu.vmremote`, version 1.0.1 (versionCode 2), minSdk 26 (Android 8.0+), target/compile SDK 35.
+Package `id.senryuu.vmremote`, version 1.1.0 (versionCode 3), minSdk 26 (Android 8.0+), target/compile SDK 35. The Applications card needs VM Agent / VM Remote Desktop 1.1.0 or newer on the PC.
 
 ## Features
 
 - **Auto search** — finds the PC on the same Wi-Fi without typing an address. Broadcasts a UDP discovery probe on port `8797` (answered by vm-agent), with a parallel `/24` `GET /ping` sweep on port `8789` as fallback. Fills in the address and port automatically.
 - **Connect** — the pairing code shown on the PC (plus address/port when entered manually). Verified with `GET /api/status` before saving.
-- **Inputs** — every input strip (hardware and virtual), mirroring the PC every 2 seconds:
+- **Inputs** — mirroring the PC every 2 seconds, with an **Applications** card at the top:
+  - **Applications** (like Voicemeeter Potato's Master Section app rows) — every app currently playing into a virtual input (Desktop, AUX, VAIO3): its icon and name, which virtual input it plays into ("Plays into Music"), a 0–100% volume fader, an **M** mute button and a live peak level meter that turns amber/red near clipping. Refreshed 4 times a second while the Inputs tab is open.
+  - every input strip (hardware and virtual):
   - Gain fader (−60…+12 dB) with a ↺ reset button that returns it to 0 dB (the value also resets when tapped), Mute, Solo, Mono, M.C
   - Routing chips A1–A5 and B1–B3 (the set shown adapts to Voicemeeter Standard / Banana / Potato)
   - Expandable **Tone, dynamics & sends** panel: physical strips get Comp / Gate / Denoiser sliders plus their detailed settings (Comp Gain In, Ratio, Threshold, Attack, Release, Knee, Gain Out, Make-up; Gate Threshold, Damping, Sidechain, Attack, Hold, Release; Denoiser Threshold, Bypass, Learn); virtual strips get Bass / Med / Treble (EQGain1–3) and Audibility; all strips get IntelliPan (Pan X/Y), Colour (Color X/Y), FX sends (Reverb, Delay, FX 1, FX 2) and Post flags
@@ -52,9 +54,9 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`. Copy it to `output/VM-R
 | Path | What it is |
 | --- | --- |
 | `app/src/main/java/id/senryuu/vmremote/MainActivity.kt` | Activity entry point |
-| `.../VmState.kt` | App state holder: connection, status, Voicemeeter state polling, coalesced fader writes, devices, auto search, updater |
-| `.../data/VmApi.kt` | HTTP client (`X-VM-Token`) and models for `/api/status`, `/api/state`, `/api/set`, `/api/text`, `/api/devices`, `/api/device`, `/api/fx`, updater |
+| `.../VmState.kt` | App state holder: connection, status, Voicemeeter state polling, coalesced fader writes, per-app audio sessions (250 ms poll on Inputs, optimistic overrides while a fader/mute write is in flight), devices, auto search, updater |
+| `.../data/VmApi.kt` | HTTP client (`X-VM-Token`) and models for `/api/status`, `/api/state`, `/api/set`, `/api/text`, `/api/apps`, `/api/appvol`, `/api/devices`, `/api/device`, `/api/fx`, updater |
 | `.../data/Discovery.kt` | Auto search: UDP 8797 probe + subnet `/ping` sweep |
 | `.../data/VmPrefs.kt` | Saved host, port (default 8789), encrypted pairing code, preferences |
-| `.../ui/` | Compose screens: `ConnectScreen`, `InputsScreen`, `OutputsScreen`, `FxScreen`, `DevicesScreen`, `SettingsScreen`, shared `AutoSearch`, `Components`, `Theme`, root `App` |
+| `.../ui/` | Compose screens: `ConnectScreen`, `InputsScreen` (with `AppAudio` for the Applications card), `OutputsScreen`, `FxScreen`, `DevicesScreen`, `SettingsScreen`, shared `AutoSearch`, `Components`, `Theme`, root `App` |
 | `app/src/main/res/xml/file_paths.xml` | FileProvider for the downloaded update APK |

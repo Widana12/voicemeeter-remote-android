@@ -3,6 +3,7 @@ package id.senryuu.vmremote
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import id.senryuu.vmremote.data.AgentStatus
 import id.senryuu.vmremote.data.AppRelease
+import id.senryuu.vmremote.data.AppSession
 import id.senryuu.vmremote.data.DeviceLists
 import id.senryuu.vmremote.data.DiscoveredPc
 import id.senryuu.vmremote.data.Discovery
@@ -69,6 +71,11 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
     var devicesError by mutableStateOf<String?>(null)
         private set
 
+    var apps by mutableStateOf<List<AppSession>>(emptyList())
+        private set
+    var appsError by mutableStateOf<String?>(null)
+        private set
+
     var autoCheckUpdates by mutableStateOf(prefs.autoCheckUpdates)
         private set
     var updateChecking by mutableStateOf(false)
@@ -90,6 +97,17 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
     private val pendingValues = HashMap<String, Float>()
     private var refreshJob: Job? = null
     private var pendingRefresh = false
+    private var appsRefreshing = false
+    private var pendingAppsRefresh = false
+    private val appOverrides = HashMap<String, AppOverride>()
+
+    // Brief local echo of an app volume/mute change so the 250 ms app poll doesn't snap
+    // the slider back to the old value while the POST is still in flight.
+    private class AppOverride {
+        var volume: Float? = null
+        var mute: Boolean? = null
+        var until: Long = 0L
+    }
 
     private fun api() = VmApi(prefs.baseUrl, prefs.token)
 
@@ -179,6 +197,9 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
         devices = null
         devicesLoaded = false
         devicesError = null
+        apps = emptyList()
+        appsError = null
+        appOverrides.clear()
         sendJobs.values.forEach { it.cancel() }
         sendJobs.clear()
         pendingValues.clear()
@@ -283,6 +304,103 @@ class VmState(private val scope: CoroutineScope, private val appContext: Context
 
     fun flushFloat(param: String, value: Float) {
         setFloat(param, value, immediate = true)
+    }
+
+    fun refreshApps() {
+        if (!configured) return
+        if (appsRefreshing) {
+            pendingAppsRefresh = true
+            return
+        }
+        appsRefreshing = true
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { api().apps() }
+                val now = SystemClock.elapsedRealtime()
+                val iterator = appOverrides.entries.iterator()
+                while (iterator.hasNext()) {
+                    if (iterator.next().value.until <= now) iterator.remove()
+                }
+                apps = result.map { app ->
+                    val override = appOverrides["${app.virtual}:${app.pid}"] ?: return@map app
+                    app.copy(
+                        volume = override.volume ?: app.volume,
+                        mute = override.mute ?: app.mute,
+                    )
+                }
+                appsError = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                appsError = friendly(e)
+                if (isTransportError(e)) online = false
+            } finally {
+                appsRefreshing = false
+                if (pendingAppsRefresh) {
+                    pendingAppsRefresh = false
+                    refreshApps()
+                }
+            }
+        }
+    }
+
+    private fun setAppOverride(virtual: Int, pid: Int, volume: Float? = null, mute: Boolean? = null) {
+        val override = appOverrides.getOrPut("$virtual:$pid") { AppOverride() }
+        if (volume != null) override.volume = volume
+        if (mute != null) override.mute = mute
+        override.until = SystemClock.elapsedRealtime() + 1500
+    }
+
+    fun setAppVolume(virtual: Int, pid: Int, volume: Float, immediate: Boolean = false) {
+        if (!configured) return
+        val key = "app:$virtual:$pid"
+        val snapped = (volume * 10f).roundToInt() / 10f
+        pendingValues[key] = snapped
+        setAppOverride(virtual, pid, volume = snapped)
+        // Same single-flight sender as setFloat: never cancel an in-flight request mid-drag.
+        if (sendJobs[key]?.isActive == true) return
+        val job = scope.launch {
+            try {
+                if (!immediate) delay(120)
+                while (true) {
+                    val latest = pendingValues.remove(key) ?: break
+                    withContext(Dispatchers.IO) { api().setAppVolume(virtual, pid, volume = latest) }
+                    setAppOverride(virtual, pid, volume = latest)
+                }
+            } catch (e: CancellationException) {
+                pendingValues.remove(key)
+                throw e
+            } catch (e: Exception) {
+                pendingValues.remove(key)
+                appOverrides.remove("$virtual:$pid")
+                if (isTransportError(e)) online = false
+                message = friendly(e)
+            } finally {
+                if (sendJobs[key] === coroutineContext[Job]) sendJobs.remove(key)
+            }
+        }
+        sendJobs[key] = job
+    }
+
+    fun setAppMute(virtual: Int, pid: Int, mute: Boolean) {
+        if (!configured) return
+        setAppOverride(virtual, pid, mute = mute)
+        apps = apps.map {
+            if (it.virtual == virtual && it.pid == pid) it.copy(mute = mute) else it
+        }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { api().setAppVolume(virtual, pid, mute = mute) }
+                // Extend the echo so a poll sent before this request can't flip the button back.
+                setAppOverride(virtual, pid, mute = mute)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                appOverrides.remove("$virtual:$pid")
+                if (isTransportError(e)) online = false
+                message = friendly(e)
+            }
+        }
     }
 
     fun setTextParam(param: String, value: String, success: String = "") {

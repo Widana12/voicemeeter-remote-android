@@ -64,6 +64,15 @@ fun VmRemoteApp(state: VmState) {
             }
         }
 
+        // Per-app audio sessions (volume, mute, live peak meter) only show on Inputs; poll fast there.
+        LaunchedEffect(state.configured, tab) {
+            if (!state.configured || tab != "inputs") return@LaunchedEffect
+            while (true) {
+                if (state.online) state.refreshApps()
+                delay(250)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()

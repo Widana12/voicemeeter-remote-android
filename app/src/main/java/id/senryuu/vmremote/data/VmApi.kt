@@ -92,6 +92,15 @@ class VmApi(private val baseUrl: String, private val token: String) {
 
     fun latestApp(): AppRelease = parseAppRelease(request("GET", "/api/app/latest"))
 
+    fun apps(): List<AppSession> = parseApps(request("GET", "/api/apps"))
+
+    fun setAppVolume(virtual: Int, pid: Int, volume: Float? = null, mute: Boolean? = null) {
+        val body = JSONObject().put("virtual", virtual).put("pid", pid)
+        if (volume != null) body.put("volume", volume.toDouble())
+        if (mute != null) body.put("mute", mute)
+        request("POST", "/api/appvol", body)
+    }
+
     fun downloadApp(path: String, dest: File, onProgress: (Long, Long) -> Unit) {
         val url = if (path.startsWith("http://") || path.startsWith("https://")) path else baseUrl.trimEnd('/') + path
         val builder = Request.Builder()
@@ -279,6 +288,18 @@ data class AppRelease(
     val url: String,
 )
 
+data class AppSession(
+    val virtual: Int,
+    val pid: Int,
+    val name: String,
+    val process: String,
+    val exe: String,
+    val volume: Float,
+    val mute: Boolean,
+    val level: Float,
+    val icon: String,
+)
+
 fun isTransportError(error: Throwable): Boolean = error !is VmApiException && error is IOException
 
 private val ROUTE_KEYS = listOf("A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3")
@@ -418,6 +439,30 @@ private fun parseState(json: JSONObject): VmStateModel {
             delayAB = fxObj.optBoolean("delayAB", false),
         ),
     )
+}
+
+private fun parseApps(json: JSONObject): List<AppSession> {
+    val array = json.optJSONArray("apps") ?: return emptyList()
+    val out = ArrayList<AppSession>(array.length())
+    for (i in 0 until array.length()) {
+        val item = array.optJSONObject(i) ?: continue
+        val pid = item.optInt("pid", 0)
+        if (pid <= 0) continue
+        out.add(
+            AppSession(
+                virtual = item.optInt("virtual", 0),
+                pid = pid,
+                name = item.optString("name").ifBlank { "App $pid" },
+                process = item.optString("process", ""),
+                exe = item.optString("exe", ""),
+                volume = item.optDouble("volume", 100.0).toFloat().coerceIn(0f, 100f),
+                mute = item.flag("mute"),
+                level = item.optDouble("level", 0.0).toFloat().coerceIn(0f, 1f),
+                icon = item.optString("icon", ""),
+            ),
+        )
+    }
+    return out
 }
 
 private fun parseAppRelease(json: JSONObject) = AppRelease(

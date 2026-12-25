@@ -49,6 +49,7 @@ fun InputsScreen(state: VmState) {
             VmGate(state) { vm ->
                 val physicalCount = vm.strips.count { it.physical }
                 val routes = routeKeys(vm.type)
+                AppsCard(state, vm, physicalCount)
                 vm.strips.forEach { strip ->
                     StripCard(state, strip, routes, physicalCount)
                 }
